@@ -90,6 +90,12 @@
                         ]
                     },
                     {
+                        "group": "Transparency",
+                        "pages": [
+                            "api-reference/content-detection"
+                        ]
+                    },
+                    {
                         "group": "Links",
                         "pages": [
                             "api-reference/discord"
