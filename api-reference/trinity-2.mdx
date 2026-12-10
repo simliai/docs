@@ -7,13 +7,13 @@ description: "Make Trinity-2 avatars and size the video to fit your layout"
 
 Trinity-2 is our newest avatar generation. A Trinity-2 avatar is built waist-up, torso and both hands included, from a single photo. Its sessions can also do things the older generations can't:
 
-- **Pick the video's size and shape.** Square, landscape or portrait, at any size from 512 pixels up.
+- **Pick the video's size and shape.** Square (`1:1`), landscape (`16:9`) or portrait (`9:16`), from 512 pixels up to `1366x768` (`16:9`), `768x1366` (`9:16`) or `1024x1024` (`1:1`).
 - **Place the avatar on the canvas.** Put it anywhere on the frame instead of in the bottom centre.
 - **Set a starting camera, then move it live.** Zoom, pan, tilt, roll and orbit around the avatar, as a cut or as a smooth glide. See [Camera](/api-reference/trinity-2/camera).
 - **Play an animation on command.** Coming soon to Simli Compose. See [Animations](/api-reference/trinity-2/animations).
 - **Show your own background or foreground** behind or over the avatar, and swap it live. See [Backgrounds](/api-reference/trinity-2/backgrounds).
 
-Everything else works as before: the same session token, the same WebSockets and the same audio format (PCM16, 16 kHz, mono). Trinity-1 and legacy faces ignore every setting on this page and keep their own frame size (512x512 for Trinity-1).
+Everything else works as before: the same session token, the same WebSockets and the same audio format (PCM16, 16 kHz, mono). Trinity-1 faces ignore every setting on this page and keep their 512x512 frame.
 
 ## Making a Trinity-2 face
 
@@ -98,12 +98,20 @@ Four fields set the video's size and where the avatar sits in it. They are accep
 
 | Field | Default | Meaning |
 | --- | --- | --- |
-| `streaming_width` | `768` | Width of the video in pixels, at least 512 |
-| `streaming_height` | `768` | Height of the video in pixels, at least 512 |
+| `streaming_width` | `768` | Width of the video in pixels, at least 512 (see limits below) |
+| `streaming_height` | `768` | Height of the video in pixels, at least 512 (see limits below) |
 | `avatar_position_x` | `0.5` | Where the avatar sits across the canvas, from 0 (left) to 1 (right) |
 | `avatar_position_y` | `1.0` | Where the avatar sits down the canvas, from 0 (top) to 1 (bottom) |
 
-Width and height together must make a 1:1, 16:9 or 9:16 frame. They only need to be within a pixel of the exact ratio, so 1366x768 counts as 16:9. Any other shape, a side under 512 or a position outside 0 to 1 gets a `422`, even for faces that ignore framing. A canvas larger than the avatar's frame is filled out with the avatar's background, and a smaller one crops a window out of it. An [uploaded background](/api-reference/trinity-2/backgrounds) is cropped to fill the canvas instead.
+Width and height together must make a `1:1`, `16:9` or `9:16` frame, at least `512` pixels on each side and at most:
+
+| Aspect ratio | Maximum resolution |
+| --- | --- |
+| `16:9` (landscape) | `1366x768` |
+| `9:16` (portrait) | `768x1366` |
+| `1:1` (square) | `1024x1024` |
+
+Dimensions only need to be within a pixel of the exact ratio, so `1366x768` counts as `16:9`. Any other shape, a side under `512`, a size past the maximum or a position outside `0` to `1` gets a `422`, even for faces that ignore framing. A canvas larger than the avatar's frame is filled out with the avatar's background, and a smaller one crops a window out of it. An [uploaded background](/api-reference/trinity-2/backgrounds) is cropped to fill the canvas instead.
 
 ```json POST /compose/token
 {
