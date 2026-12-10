@@ -1182,7 +1182,7 @@ components:
         simli_version:
           type: integer
           description: "Version of the Simli model used for the face"
-          example: 1
+          example: 3
         is_public:
           type: boolean
           description: "Whether the face is public: usable by any account that has its face ID, though not listed or discoverable"
@@ -1225,7 +1225,7 @@ components:
         simli_version:
           type: integer
           description: "Version of the Simli model used for the face"
-          example: 1
+          example: 3
         created_at:
           type: string
           format: date-time
@@ -1291,7 +1291,7 @@ components:
         simli_version:
           type: integer
           description: "Version of the Simli model used for the face"
-          example: 1
+          example: 3
         created_at:
           type: string
           format: date-time
@@ -1449,10 +1449,6 @@ components:
           type: integer
           title: Audiochannelcount
           default: 1
-        videoStartingFrame:
-          type: integer
-          title: Videostartingframe
-          default: 0
         streaming_width:
           type: integer
           title: Streaming Width
