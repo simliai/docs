@@ -1515,6 +1515,16 @@ components:
             returned, laid over the avatar through its transparency and cropped
             to fill the canvas. Trinity-2 only; otherwise as
             background_id.
+        animation_model_checkpoint:
+          anyOf:
+            - type: string
+            - type: "null"
+          title: Animation Model Checkpoint
+          description: >-
+            Optional Trinity-2 animation model checkpoint ("default", "latest",
+            or a date in YYYY-MM-DD, YYYYMMDD, YYYY-MM-DD.N, or ISO-8601
+            format). Omit, pass null, "", or "default" to use the avatar's
+            creation-date default.
       type: object
       required:
         - faceId
@@ -1719,6 +1729,17 @@ components:
             to fill the canvas. Trinity-2 only; otherwise as
             background_id. Your app can change it with
             {"type": "simli-foreground", "id": "<foreground id>"}.
+        animation_model_checkpoint:
+          anyOf:
+            - type: string
+            - type: "null"
+          default: latest
+          title: Animation Model Checkpoint
+          description: >-
+            Optional Trinity-2 animation model checkpoint ("latest", "default",
+            or a date in YYYY-MM-DD, YYYYMMDD, YYYY-MM-DD.N, or ISO-8601
+            format). Simli Auto defaults to "latest" when omitted or null; pass
+            "default" to use the avatar's creation-date default.
       type: object
       title: ConfigurableSessionRequest
     CustomLLMConfig:
@@ -1957,6 +1978,16 @@ components:
             to fill the canvas. Trinity-2 only; otherwise as
             background_id. A streaming session can change it afterwards
             with FG_ messages.
+        animation_model_checkpoint:
+          anyOf:
+            - type: string
+            - type: "null"
+          title: Animation Model Checkpoint
+          description: >-
+            Optional Trinity-2 animation model checkpoint ("default", "latest",
+            or a date in YYYY-MM-DD, YYYYMMDD, YYYY-MM-DD.N, or ISO-8601
+            format). Omit, pass null, "", or "default" to use the avatar's
+            creation-date default.
       type: object
       required:
         - faceId
@@ -2099,6 +2130,17 @@ components:
             to fill the canvas. Trinity-2 only; otherwise as
             background_id. Your app can change it with
             {"type": "simli-foreground", "id": "<foreground id>"}.
+        animation_model_checkpoint:
+          anyOf:
+            - type: string
+            - type: "null"
+          default: latest
+          title: Animation Model Checkpoint
+          description: >-
+            Optional Trinity-2 animation model checkpoint ("latest", "default",
+            or a date in YYYY-MM-DD, YYYYMMDD, YYYY-MM-DD.N, or ISO-8601
+            format). Simli Auto defaults to "latest" when omitted or null; pass
+            "default" to use the avatar's creation-date default.
       type: object
       title: TokenRequest
     ValidationError:
