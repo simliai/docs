@@ -103,6 +103,86 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HTTPValidationError"
+  /compose/animate/token:
+    post:
+      summary: Create Animate Session Token
+      description: >-
+        Mints a session token for the Simli Animate WebSocket
+        (`wss://api.simli.ai/compose/animate`), which streams synchronized
+        16 kHz PCM audio and 25 fps Trinity-2 face motion parameter rows for
+        client-side rendering. The minted token is unified and also works on
+        `/compose/webrtc/p2p` and `/compose/webrtc/livekit`. Trinity-2 faces
+        only.
+      operationId: start_animate_session_compose_animate_token_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StartAnimateSessionRequest"
+      responses:
+        "200":
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnimateTokenResponse"
+        "400":
+          description: Invalid or unsupported faceId (Trinity-2 only), invalid styleId, or unknown wasmVersion
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  detail:
+                    type: string
+                  reason:
+                    type: string
+                  session_token:
+                    type: string
+                    description: Error sentinel token (when present)
+        "401":
+          description: Unauthorized (invalid API key)
+        "402":
+          description: Billing error or insufficient credits
+        "403":
+          description: >-
+            The face is private and belongs to another account. A face can be
+            used by the account that created it, and, when it is public, by
+            any account that has its face ID.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  detail:
+                    type: string
+                    example: FACE_NOT_ALLOWED
+                  reason:
+                    type: string
+        "410":
+          description: >-
+            Legacy avatars were retired on December 10, 2026 and are no longer
+            supported. Create a new Trinity-2 avatar at
+            https://app.simli.com/avatars.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  detail:
+                    type: string
+                  error:
+                    type: string
+                    example: LEGACY_FACE_RETIRED
+                  session_token:
+                    type: string
+        "422":
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HTTPValidationError"
   /static/audio/sign:
     post:
       summary: Sign a Static Video's URLs Again
@@ -579,6 +659,304 @@ paths:
           description: Invalid input
         "401":
           description: Unauthorized
+  /assets:
+    post:
+      summary: Retrieve a Combination of Assets
+      description: >-
+        Retrieves signed URLs for any combination of Trinity-2 faces, uploaded
+        backgrounds, uploaded foregrounds, and WebGPU renderer WASM releases in
+        one request. Validates API key and ownership of each requested asset
+        without checking account billing or minting a session token. Fails
+        strictly with all stacked errors if any requested asset fails
+        validation.
+      operationId: retrieveAssets_assets_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RetrieveAssetsRequest"
+      responses:
+        "200":
+          description: Retrieved asset URLs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RetrieveAssetsResponse"
+        "400":
+          description: Invalid or unsupported face ID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetErrorResponse"
+        "401":
+          description: Unauthorized (invalid API key)
+        "403":
+          description: >-
+            Ownership check failed for one or more requested faces, uploaded
+            backgrounds, or uploaded foregrounds (backgrounds and foregrounds
+            are scoped strictly to the owning account).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetErrorResponse"
+        "404":
+          description: One or more requested faces or renderer versions were not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetErrorResponse"
+        "410":
+          description: One or more requested faces are retired legacy avatars
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetErrorResponse"
+        "422":
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HTTPValidationError"
+        "429":
+          description: Rate limit exceeded (60 requests per minute per API key)
+  /assets/face/{id}:
+    get:
+      summary: Retrieve Face Assets
+      description: >-
+        Retrieves signed assets.simli.ai/avatar URLs for a Trinity-2 avatar's
+        package files (including all aspect-ratio background variants) and an
+        aspect-matched background_url. Validates API key and face ownership
+        without checking billing.
+      operationId: getFaceAssets_assets_face__id__get
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Trinity-2 face ID.
+          schema:
+            type: string
+        - name: expiry_seconds
+          in: query
+          required: false
+          description: Minimum signed URL lifetime in seconds (60 to 86400; default 300).
+          schema:
+            type: integer
+            default: 300
+            minimum: 60
+            maximum: 86400
+        - name: streaming_width
+          in: query
+          required: false
+          description: >-
+            Target canvas width used to pick background_url aspect variant
+            (default 768). At least 512, and with streaming_height one of
+            1:1, 16:9 or 9:16, at most 1920x1080, 1080x1920 or 1080x1080.
+          schema:
+            type: integer
+            default: 768
+            minimum: 512
+            maximum: 1920
+        - name: streaming_height
+          in: query
+          required: false
+          description: >-
+            Target canvas height used to pick background_url aspect variant
+            (default 768). See streaming_width.
+          schema:
+            type: integer
+            default: 768
+            minimum: 512
+            maximum: 1920
+      responses:
+        "200":
+          description: Retrieved face package URLs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignedFaceAssets"
+        "400":
+          description: Invalid or unsupported face generation (Trinity-2 only)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetErrorResponse"
+        "401":
+          description: Unauthorized
+        "403":
+          description: Face is private and belongs to another account
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetErrorResponse"
+        "404":
+          description: Face not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetErrorResponse"
+        "410":
+          description: Face is a retired legacy avatar
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetErrorResponse"
+        "422":
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HTTPValidationError"
+        "429":
+          description: Rate limit exceeded (60 requests per minute per API key)
+  /assets/bg/{id}:
+    get:
+      summary: Retrieve Background Asset
+      description: >-
+        Retrieves a signed assets.simli.ai/backgrounds URL for one of your
+        account's uploaded backgrounds. Validates API key and account ownership
+        without checking billing.
+      operationId: getBackgroundAsset_assets_bg__id__get
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Uploaded background asset UUID.
+          schema:
+            type: string
+            format: uuid
+        - name: expiry_seconds
+          in: query
+          required: false
+          description: Minimum signed URL lifetime in seconds (60 to 86400; default 300).
+          schema:
+            type: integer
+            default: 300
+            minimum: 60
+            maximum: 86400
+      responses:
+        "200":
+          description: Retrieved background URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignedImageAsset"
+        "401":
+          description: Unauthorized
+        "403":
+          description: Background does not exist or failed account ownership check
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetErrorResponse"
+        "422":
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HTTPValidationError"
+        "429":
+          description: Rate limit exceeded (60 requests per minute per API key)
+  /assets/fg/{id}:
+    get:
+      summary: Retrieve Foreground Asset
+      description: >-
+        Retrieves a signed assets.simli.ai/foregrounds URL for one of your
+        account's uploaded foregrounds. Validates API key and account ownership
+        without checking billing.
+      operationId: getForegroundAsset_assets_fg__id__get
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Uploaded foreground asset UUID.
+          schema:
+            type: string
+            format: uuid
+        - name: expiry_seconds
+          in: query
+          required: false
+          description: Minimum signed URL lifetime in seconds (60 to 86400; default 300).
+          schema:
+            type: integer
+            default: 300
+            minimum: 60
+            maximum: 86400
+      responses:
+        "200":
+          description: Retrieved foreground URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignedImageAsset"
+        "401":
+          description: Unauthorized
+        "403":
+          description: Foreground does not exist or failed account ownership check
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetErrorResponse"
+        "422":
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HTTPValidationError"
+        "429":
+          description: Rate limit exceeded (60 requests per minute per API key)
+  /assets/renderer:
+    get:
+      summary: Retrieve Latest Renderer WASM Asset
+      description: >-
+        Retrieves the immutable assets.simli.ai/sdk URL and SRI integrity hash
+        for the latest published WebGPU renderer WASM release. Validates API key
+        without checking billing.
+      operationId: getLatestRendererAsset_assets_renderer_get
+      responses:
+        "200":
+          description: Latest renderer WASM asset metadata
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RendererAsset"
+        "401":
+          description: Unauthorized
+        "429":
+          description: Rate limit exceeded (60 requests per minute per API key)
+  /assets/renderer/{version}:
+    get:
+      summary: Retrieve Renderer WASM Asset
+      description: >-
+        Retrieves the immutable assets.simli.ai/sdk URL and SRI integrity hash
+        for a published WebGPU renderer WASM release. Pass a pinned version
+        (e.g. "2026-12-16"), "latest", or "default". Validates API key without
+        checking billing.
+      operationId: getRendererAsset_assets_renderer__version__get
+      parameters:
+        - name: version
+          in: path
+          required: true
+          description: Pinned WASM release version, "latest", or "default".
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Renderer WASM asset metadata
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RendererAsset"
+        "401":
+          description: Unauthorized
+        "404":
+          description: Unknown renderer version
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetErrorResponse"
+        "429":
+          description: Rate limit exceeded (60 requests per minute per API key)
   /assets/{kind}:
     post:
       summary: Upload Background or Foreground
@@ -1988,10 +2366,181 @@ components:
             or a date in YYYY-MM-DD, YYYYMMDD, YYYY-MM-DD.N, or ISO-8601
             format). Omit, pass null, "", or "default" to use the avatar's
             creation-date default.
+        token_expiry_seconds:
+          type: integer
+          title: Token Expiry Seconds
+          default: 300
+          minimum: 60
+          maximum: 86400
+          description: >-
+            How long the minted session_token stays valid to start a session,
+            in seconds (60 to 86400; default 300).
+        asset_expiry_seconds:
+          type: integer
+          title: Asset Expiry Seconds
+          default: 300
+          minimum: 60
+          maximum: 86400
+          description: >-
+            Minimum lifetime in seconds for signed avatar package_urls and
+            background_url returned with the token (60 to 86400; default 300).
       type: object
       required:
         - faceId
       title: StartStreamingSessionRequest
+    StartAnimateSessionRequest:
+      type: object
+      title: StartAnimateSessionRequest
+      required:
+        - faceId
+      properties:
+        faceId:
+          type: string
+          title: Faceid
+          description: >-
+            Trinity-2 avatar face ID (optionally `<faceId>/<styleId>`). The
+            Animate server conditions frame data on this avatar's identity
+            and calibrated corrections.
+        styleId:
+          anyOf:
+            - type: string
+            - type: "null"
+          default: null
+          title: Styleid
+          description: >-
+            Optional speaking style name or UUID. Defaults to the `<styleId>`
+            suffix in `faceId` if given, otherwise the default Trinity-2 style.
+        inputMode:
+          type: string
+          enum:
+            - PCM16LE
+            - Text
+          default: PCM16LE
+          title: Inputmode
+          description: >-
+            Input stream format (`PCM16LE` is served on the WebSocket; `Text`
+            is accepted at mint time only).
+        voiceId:
+          anyOf:
+            - type: string
+            - type: "null"
+          default: null
+          title: Voiceid
+        tts_api_key:
+          anyOf:
+            - type: string
+            - type: "null"
+          default: null
+          title: Tts Api Key
+        sessionAggregator:
+          anyOf:
+            - type: string
+            - type: "null"
+          default: null
+          title: Sessionaggregator
+        maxSessionLength:
+          type: integer
+          default: 3600
+          title: Maxsessionlength
+          description: Maximum session duration in seconds.
+        maxIdleTime:
+          type: integer
+          default: 300
+          title: Maxidletime
+          description: Maximum idle time without audio in seconds before closing.
+        handleSilence:
+          type: boolean
+          default: true
+          title: Handlesilence
+          description: When true, emits idle motion rows and silence when no audio is sent.
+        includePackageUrls:
+          type: boolean
+          default: true
+          title: Includepackageurls
+          description: >-
+            Include presigned `assets.simli.ai/avatar` package URLs (and
+            `background_url`) in the token response for client-side rendering.
+        wasmVersion:
+          anyOf:
+            - type: string
+            - type: "null"
+          default: null
+          title: Wasmversion
+          description: >-
+            Optional pinned immutable WebGPU renderer WASM release version.
+            Omit to receive the current default OTA release.
+        animation_model_checkpoint:
+          anyOf:
+            - type: string
+            - type: "null"
+          title: Animation Model Checkpoint
+          description: >-
+            Optional Trinity-2 animation model checkpoint ("default", "latest",
+            or a date in YYYY-MM-DD, YYYYMMDD, YYYY-MM-DD.N, or ISO-8601
+            format). Omit, pass null, "", or "default" to use the avatar's
+            creation-date default.
+        token_expiry_seconds:
+          type: integer
+          title: Token Expiry Seconds
+          default: 300
+          minimum: 60
+          maximum: 86400
+          description: >-
+            How long the minted session_token stays valid to start a session,
+            in seconds (60 to 86400; default 300).
+        asset_expiry_seconds:
+          type: integer
+          title: Asset Expiry Seconds
+          default: 300
+          minimum: 60
+          maximum: 86400
+          description: >-
+            Minimum lifetime in seconds for signed avatar package_urls and
+            background_url returned with the token (60 to 86400; default 300).
+    AnimateTokenResponse:
+      type: object
+      title: AnimateTokenResponse
+      required:
+        - session_token
+        - warnings
+        - training_allowed
+        - protocol_version
+      properties:
+        session_token:
+          type: string
+          description: >-
+            Single-use encrypted session token to pass as `?session_token=` on
+            `wss://api.simli.ai/compose/animate` (also valid on WebRTC routes).
+        warnings:
+          type: array
+          items:
+            type: string
+          default: []
+        training_allowed:
+          type: boolean
+        protocol_version:
+          type: integer
+          example: 1
+          description: Highest Animate WebSocket wire protocol version supported (1).
+        package_urls:
+          type: object
+          additionalProperties:
+            type: string
+          description: >-
+            Presigned `assets.simli.ai/avatar` URLs keyed by package-relative
+            path (included when `includePackageUrls` is true).
+        package_urls_expires_at:
+          type: integer
+          description: UNIX timestamp (seconds) when `package_urls` and `background_url` expire.
+        background_url:
+          type: string
+          description: Presigned `assets.simli.ai/avatar` URL for the avatar's 1x1 background.
+        wasm_url:
+          type: string
+          description: Immutable `assets.simli.ai/sdk/<sha256>` WebGPU renderer WASM URL.
+        wasm_integrity:
+          type: string
+          description: Subresource Integrity (SRI) `sha384-...` hash for `wasm_url`.
     TTS_Provider:
       type: string
       enum:
@@ -2487,6 +3036,198 @@ components:
       required:
         - image
       title: Body_preprocess_image_faces_trinity_preprocess_post
+    AssetError:
+      type: object
+      title: AssetError
+      required:
+        - kind
+        - id
+        - status
+        - code
+        - detail
+      properties:
+        kind:
+          type: string
+          enum:
+            - face
+            - bg
+            - fg
+            - renderer
+        id:
+          type: string
+        status:
+          type: integer
+        code:
+          type: string
+        detail:
+          type: string
+    AssetErrorResponse:
+      type: object
+      title: AssetErrorResponse
+      required:
+        - detail
+        - errors
+      properties:
+        detail:
+          type: string
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/AssetError"
+    RetrieveAssetsRequest:
+      type: object
+      title: RetrieveAssetsRequest
+      description: >-
+        Retrieve signed URLs for any combination of assets in a single call. At
+        least one of faces, bgs, fgs, or renderer must be provided.
+      properties:
+        faces:
+          type: array
+          items:
+            type: string
+          maxItems: 20
+          default: []
+          description: Trinity-2 face IDs to retrieve signed package URLs for.
+        bgs:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 20
+          default: []
+          description: Uploaded background asset UUIDs owned by the account.
+        fgs:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 20
+          default: []
+          description: Uploaded foreground asset UUIDs owned by the account.
+        renderer:
+          anyOf:
+            - type: string
+            - type: "null"
+          default: null
+          description: >-
+            Optional WebGPU renderer WASM version ("latest", "default", or a
+            pinned version such as "2026-12-16").
+        expiry_seconds:
+          type: integer
+          default: 300
+          minimum: 60
+          maximum: 86400
+          description: Minimum signed URL lifetime in seconds (60 to 86400; default 300).
+        streaming_width:
+          type: integer
+          default: 768
+          minimum: 512
+          maximum: 1920
+          description: >-
+            Target canvas width used to pick each face's background_url variant
+            (default 768). At least 512, and with streaming_height one of
+            1:1, 16:9 or 9:16, at most 1920x1080, 1080x1920 or 1080x1080.
+        streaming_height:
+          type: integer
+          default: 768
+          minimum: 512
+          maximum: 1920
+          description: Target canvas height used to pick each face's background_url variant. See streaming_width.
+    SignedFaceAssets:
+      type: object
+      title: SignedFaceAssets
+      required:
+        - face_id
+        - package_urls
+        - expires_at
+      properties:
+        face_id:
+          type: string
+        package_urls:
+          type: object
+          additionalProperties:
+            type: string
+          description: Map of package-relative path to signed assets.simli.ai/avatar URL.
+        background_url:
+          anyOf:
+            - type: string
+            - type: "null"
+          description: Signed URL of the avatar's own background matching streaming_width x streaming_height.
+        expires_at:
+          type: integer
+          description: UNIX timestamp (seconds) when the signed URLs expire.
+    SignedImageAsset:
+      type: object
+      title: SignedImageAsset
+      required:
+        - id
+        - kind
+        - url
+        - expires_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+            - bg
+            - fg
+        url:
+          type: string
+          description: Signed assets.simli.ai/backgrounds or /foregrounds URL.
+        expires_at:
+          type: integer
+          description: UNIX timestamp (seconds) when the signed URL expires.
+    RendererAsset:
+      type: object
+      title: RendererAsset
+      required:
+        - version
+        - wasm_url
+        - wasm_integrity
+      properties:
+        version:
+          type: string
+          description: Resolved immutable renderer release version.
+        wasm_url:
+          type: string
+          description: Immutable assets.simli.ai/sdk/<sha256> URL.
+        wasm_integrity:
+          type: string
+          description: Subresource Integrity (SRI) sha384 hash.
+    RetrieveAssetsResponse:
+      type: object
+      title: RetrieveAssetsResponse
+      required:
+        - faces
+        - bgs
+        - fgs
+      properties:
+        faces:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/SignedFaceAssets"
+          description: Requested face IDs mapped to their signed package URLs.
+        bgs:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/SignedImageAsset"
+          description: Requested background UUIDs mapped to their signed URLs.
+        fgs:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/SignedImageAsset"
+          description: Requested foreground UUIDs mapped to their signed URLs.
+        renderer:
+          anyOf:
+            - $ref: "#/components/schemas/RendererAsset"
+            - type: "null"
+        expires_at:
+          anyOf:
+            - type: integer
+            - type: "null"
+          description: UNIX timestamp (seconds) when the signed URLs in this response expire (null if only renderer was requested).
     AssetKind:
       type: string
       enum:

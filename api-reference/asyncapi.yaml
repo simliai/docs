@@ -94,6 +94,52 @@ channels:
       error:
         $ref: "#/components/messages/error"
 
+  animate:
+    summary: |
+      Simli Animate (client-side rendered Trinity-2 motion stream)
+
+      Streams synchronized 16 kHz PCM16LE audio and 25 fps float32 face/body motion parameter rows over one WebSocket instead of encoded video.
+
+      Query parameters:
+      - `session_token` (required): session token minted by `POST /compose/animate/token` or `POST /compose/token`
+      - `v` (optional integer): requested wire protocol version (currently `1`; defaults to `1` if omitted, or advertise via an opening `HELLO:` message before `CONTRACT:`)
+
+      On connect, the server sends `animate_session_info` (JSON), `START:<ts>`, and `SILENT:<ts>`, followed by one binary `CONTRACT:` JSON frame before the first motion row. Send raw 16 kHz mono PCM16LE audio chunks (recommended 1280 bytes / 40 ms) and play the echoed audio (`A:`) alongside each frame data row (`BS:`).
+    address: /compose/animate
+    messages:
+      animate_session_info:
+        $ref: "#/components/messages/animate_session_info"
+      animate_hello:
+        $ref: "#/components/messages/animate_hello"
+      animate_hello_ack:
+        $ref: "#/components/messages/animate_hello_ack"
+      animate_contract:
+        $ref: "#/components/messages/animate_contract"
+      animate_audio:
+        $ref: "#/components/messages/animate_audio"
+      animate_frame_data:
+        $ref: "#/components/messages/animate_frame_data"
+      animate_skip_ack:
+        $ref: "#/components/messages/animate_skip_ack"
+      animate_animation:
+        $ref: "#/components/messages/animate_animation"
+      animate_keepalive:
+        $ref: "#/components/messages/animate_keepalive"
+      animate_pong:
+        $ref: "#/components/messages/animate_pong"
+      audio_chunk:
+        $ref: "#/components/messages/audio_chunk"
+      play_immediate:
+        $ref: "#/components/messages/play_immediate"
+      clear_buffer:
+        $ref: "#/components/messages/clear_buffer"
+      final_message:
+        $ref: "#/components/messages/final_message"
+      event:
+        $ref: "#/components/messages/event"
+      error:
+        $ref: "#/components/messages/error"
+
 operations:
   sendOffer:
     action: send
@@ -271,6 +317,102 @@ operations:
       $ref: "#/channels/livekit"
     messages:
       - $ref: "#/channels/livekit/messages/error"
+  sessionInfo_animate:
+    action: receive
+    channel:
+      $ref: "#/channels/animate"
+    messages:
+      - $ref: "#/channels/animate/messages/animate_session_info"
+  sendHello_animate:
+    action: send
+    channel:
+      $ref: "#/channels/animate"
+    messages:
+      - $ref: "#/channels/animate/messages/animate_hello"
+  recvHelloAck_animate:
+    action: receive
+    channel:
+      $ref: "#/channels/animate"
+    messages:
+      - $ref: "#/channels/animate/messages/animate_hello_ack"
+  recvContract_animate:
+    action: receive
+    channel:
+      $ref: "#/channels/animate"
+    messages:
+      - $ref: "#/channels/animate/messages/animate_contract"
+  recvAudio_animate:
+    action: receive
+    channel:
+      $ref: "#/channels/animate"
+    messages:
+      - $ref: "#/channels/animate/messages/animate_audio"
+  recvFrameData_animate:
+    action: receive
+    channel:
+      $ref: "#/channels/animate"
+    messages:
+      - $ref: "#/channels/animate/messages/animate_frame_data"
+  recvSkipAck_animate:
+    action: receive
+    channel:
+      $ref: "#/channels/animate"
+    messages:
+      - $ref: "#/channels/animate/messages/animate_skip_ack"
+  sendAudioChunk_animate:
+    action: send
+    channel:
+      $ref: "#/channels/animate"
+    messages:
+      - $ref: "#/channels/animate/messages/audio_chunk"
+  playImmediate_animate:
+    action: send
+    channel:
+      $ref: "#/channels/animate"
+    messages:
+      - $ref: "#/channels/animate/messages/play_immediate"
+  clearBuffer_animate:
+    action: send
+    channel:
+      $ref: "#/channels/animate"
+    messages:
+      - $ref: "#/channels/animate/messages/clear_buffer"
+  sendAnimation_animate:
+    action: send
+    channel:
+      $ref: "#/channels/animate"
+    messages:
+      - $ref: "#/channels/animate/messages/animate_animation"
+  sendKeepalive_animate:
+    action: send
+    channel:
+      $ref: "#/channels/animate"
+    messages:
+      - $ref: "#/channels/animate/messages/animate_keepalive"
+  recvPong_animate:
+    action: receive
+    channel:
+      $ref: "#/channels/animate"
+    messages:
+      - $ref: "#/channels/animate/messages/animate_pong"
+  finalMessage_animate:
+    action: send
+    channel:
+      $ref: "#/channels/animate"
+    messages:
+      - $ref: "#/channels/animate/messages/final_message"
+  event_animate:
+    action: receive
+    channel:
+      $ref: "#/channels/animate"
+    messages:
+      - $ref: "#/channels/animate/messages/event"
+  error_animate:
+    action: receive
+    channel:
+      $ref: "#/channels/animate"
+    messages:
+      - $ref: "#/channels/animate/messages/error"
 
 components:
   messages:
@@ -475,3 +617,104 @@ components:
             - pattern: '^(?i)CLOSING\s+.+$'
               description: "Matches 'CLOSING' followed by a space."
         example: "ERROR: INVALID_API_KEY"
+    animate_session_info:
+      description: Sent as JSON text immediately after WebSocket admission, before `START:<timestamp>`, reporting the worker ID, session UUID, and negotiated wire protocol version.
+      contentType: application/json
+      payload:
+        schema:
+          type: object
+          required:
+            - destination
+            - session_id
+            - protocol_version
+            - min_protocol_version
+            - max_protocol_version
+          properties:
+            destination:
+              type: string
+              description: Serving worker identifier.
+            session_id:
+              type: string
+              format: uuid
+            protocol_version:
+              type: integer
+              description: Negotiated Animate wire protocol version (currently 1).
+            min_protocol_version:
+              type: integer
+              example: 1
+            max_protocol_version:
+              type: integer
+              example: 1
+    animate_hello:
+      description: |
+        Optional client protocol version negotiation message sent as text before the first `CONTRACT:` frame: `HELLO:<int>` or `HELLO:{"protocolVersion": 1}` (also accepts `protocol_version`). Alternative to passing `?v=1` in the WebSocket query string.
+      payload:
+        schema:
+          type: string
+          pattern: '^HELLO:.+$'
+        example: 'HELLO:{"protocolVersion":1}'
+    animate_hello_ack:
+      description: Server acknowledgement to `HELLO:`, sent as text `HELLO_ACK:` followed by JSON `{protocolVersion, minVersion, maxVersion}`.
+      payload:
+        schema:
+          type: string
+          pattern: '^HELLO_ACK:\{.+\}$'
+        example: 'HELLO_ACK:{"protocolVersion":1,"minVersion":1,"maxVersion":1}'
+    animate_contract:
+      description: |
+        Sent once as a binary frame before the first motion row: ASCII prefix `CONTRACT:` (9 bytes) followed by UTF-8 JSON describing the motion row layout and renderer metadata.
+
+        Includes `protocolVersion`, `count`, `dtype`, `shape`, `bodyMotion` (`"server"` when `model_params` already carries the full body loop; `"client"` when the client plays its own body loop), `layout` (`[{name, offset, size}]`, in float32 element offsets), `rendererHints` (`{neckBlend, lidFade, watermarkRequired}`), optional `restRow` (`float32[count]`), and optional `watermarkResidual`.
+      contentType: application/octet-stream
+      payload:
+        schema:
+          type: string
+          format: bytestring
+    animate_audio:
+      description: |
+        Server-echoed 20 ms PCM16LE mono @ 16 kHz audio chunk (640 bytes; two chunks per 40 ms motion row, sent ~40 ms ahead of its corresponding motion row).
+
+        Wire format: `b"A:"` (2 bytes) + 7-byte little-endian header `<IHB` (`uint32 audio_index`, `uint16 skip_gen`, `uint8 chunk_idx` in `0..1`) + 640 bytes PCM16LE.
+      contentType: application/octet-stream
+      payload:
+        schema:
+          type: string
+          format: bytestring
+    animate_frame_data:
+      description: |
+        One float32 frame data row per frame at 25 fps, matching the `CONTRACT:` layout.
+
+        Wire format: `b"BS:"` (3 bytes) + 9-byte little-endian header `<IHHB` (`uint32 audio_index`, `uint16 skip_gen`, `uint16 count`, `uint8 dtype` where `0 = float32`) + `count * 4` bytes float32 little-endian.
+      contentType: application/octet-stream
+      payload:
+        schema:
+          type: string
+          format: bytestring
+    animate_skip_ack:
+      description: Sent as text once the server finishes rewinding its audio buffer and motion queue for a client `SKIP` or `PLAY_IMMEDIATE`. Carries the incremented 16-bit `skip_gen` matching subsequent `A:` and `BS:` frames so the client can drop stale in-flight frames from the previous generation.
+      payload:
+        schema:
+          type: string
+          pattern: '^SKIP_ACK:[0-9]+$'
+        example: "SKIP_ACK:1"
+    animate_animation:
+      description: Triggers a preloaded Trinity-2 animation clip (`ANI_<sequence_id>`) or stops the active clip (`ANI_new_base_loop`).
+      payload:
+        schema:
+          type: string
+          pattern: '^ANI_.+$'
+        example: "ANI_speaking_hands_explaining"
+    animate_keepalive:
+      description: Keepalive / health probe sent as text `ping<token>`. The server replies with `pong<token>`.
+      payload:
+        schema:
+          type: string
+          pattern: '^ping.*$'
+        example: "ping12345"
+    animate_pong:
+      description: Health probe reply echoing the token sent in `ping<token>`.
+      payload:
+        schema:
+          type: string
+          pattern: '^pong.*$'
+        example: "pong12345"
